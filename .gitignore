@@ -1,0 +1,64 @@
+# Build outputs
+build/
+dist/
+out/
+bin/
+obj/
+target/
+*.o
+*.obj
+*.exe
+*.dll
+*.so
+*.dylib
+*.a
+*.lib
+
+# CMake / Bazel
+CMakeFiles/
+CMakeCache.txt
+cmake-build-*/
+bazel-*
+
+# Node / Web
+node_modules/
+.next/
+.vite/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Gradle & Android build artifacts
+.gradle/
+build/
+**/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+
+# Keep Gradle Wrapper (do NOT ignore gradle/wrapper/)
+!gradle/wrapper/gradle-wrapper.jar
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
