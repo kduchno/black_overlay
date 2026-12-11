@@ -25,7 +25,12 @@ class BlackAccessibilityService : AccessibilityService() {
 
     private val batReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
+            // Accept only an integer 0..100, so other apps can't put arbitrary text on screen.
             overrideBat = intent?.getStringExtra("bat")
+                ?.trim()
+                ?.toIntOrNull()
+                ?.takeIf { it in 0..100 }
+                ?.toString()
             updateOverlay()
         }
     }
