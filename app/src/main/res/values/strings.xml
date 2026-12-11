@@ -1,0 +1,12 @@
+<resources>
+    <string name="title">Black Overlay</string>
+    <string name="subtitle">Choose what appears on the black screen.</string>
+    <string name="show_clock">Clock</string>
+    <string name="show_bt_battery">Bluetooth battery</string>
+    <string name="show_phone_battery">Phone battery</string>
+    <string name="start_overlay">Start overlay</string>
+    <string name="stop_overlay">Turn off overlay</string>
+    <string name="hint_double_tap">Double-tap the screen to turn it off.</string>
+    <string name="bt_permission_denied">Bluetooth permission is needed to read headphone battery.</string>
+    <string name="enable_manually">Enable \"BlackOverlay\" in Accessibility settings.</string>
+</resources>

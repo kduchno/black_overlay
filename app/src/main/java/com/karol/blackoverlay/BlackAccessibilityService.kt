@@ -22,6 +22,8 @@ class BlackAccessibilityService : AccessibilityService() {
     private lateinit var label: TextView
     private val handler = Handler(Looper.getMainLooper())
     private var overrideBat: String? = null
+    private val prefs by lazy { OverlayPrefs.get(this) }
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> updateOverlay() }
 
     private val batReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -86,15 +88,32 @@ class BlackAccessibilityService : AccessibilityService() {
 
         registerReceiver(batReceiver, IntentFilter("com.karol.blackoverlay.UPDATE_BAT"), RECEIVER_EXPORTED)
         wm.addView(root, params)
+        prefs.registerOnSharedPreferenceChangeListener(prefListener)
         handler.post(tick)
     }
 
     private fun updateOverlay() {
-        val time = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
-        val bat = overrideBat?.takeIf { it.isNotBlank() } ?: readConnectedBtBattery()
-        label.text = "$time  |  🎧 $bat%"
+        val parts = mutableListOf<String>()
+        if (prefs.getBoolean(OverlayPrefs.KEY_CLOCK, OverlayPrefs.DEFAULT_CLOCK)) {
+            parts += SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        }
+        if (prefs.getBoolean(OverlayPrefs.KEY_BT, OverlayPrefs.DEFAULT_BT)) {
+            val bat = overrideBat?.takeIf { it.isNotBlank() } ?: readConnectedBtBattery()
+            parts += "🎧 $bat%"
+        }
+        if (prefs.getBoolean(OverlayPrefs.KEY_PHONE, OverlayPrefs.DEFAULT_PHONE)) {
+            parts += "📱 ${readPhoneBattery()}%"
+        }
+        label.text = parts.joinToString("  |  ")
         label.translationX = Random.nextInt(-45, 46).toFloat()
         label.translationY = Random.nextInt(-45, 46).toFloat()
+    }
+
+    private fun readPhoneBattery(): String {
+        val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return "--"
+        val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
+        val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, -1)
+        return if (level >= 0 && scale > 0) (level * 100 / scale).toString() else "--"
     }
 
     @SuppressLint("MissingPermission")
@@ -120,6 +139,7 @@ class BlackAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
+        prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
         runCatching { unregisterReceiver(batReceiver) }
         if (::root.isInitialized) runCatching { wm.removeView(root) }
         super.onDestroy()

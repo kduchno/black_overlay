@@ -8,14 +8,20 @@
 
     <application android:label="BlackOverlay">
         <activity
-            android:name=".ToggleActivity"
+            android:name=".MainActivity"
             android:exported="true"
-            android:theme="@android:style/Theme.NoDisplay">
+            android:theme="@style/Theme.BlackOverlay">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Headless quick toggle; explicit intents only (no launcher entry). -->
+        <activity
+            android:name=".ToggleActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <service
             android:name=".BlackAccessibilityService"
