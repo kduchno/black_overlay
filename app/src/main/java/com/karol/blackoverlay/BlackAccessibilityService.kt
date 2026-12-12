@@ -29,7 +29,7 @@ import kotlin.random.Random
 internal const val PREFS = "p"
 internal const val KEY = "m"
 internal const val DEFAULT = 3
-internal const val DIM = "dim" // overlay opacity in percent, 10..100
+internal const val DIM = "dim" // how dark the overlay is in percent: 100 = black, 50 = lightest
 
 class BlackAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -51,20 +51,30 @@ class BlackAccessibilityService : AccessibilityService() {
         }
     }
 
-    // "-" dims (more opaque), "+" lightens (more see-through). Shown on tap, fades after 3 s.
+    // Shown on tap, fades after 3 s: [ - 100% + ] (the number = how dark; - lightens, + darkens) and Unlock.
     private val controls by lazy {
+        fun pill(radiusDp: Int) = GradientDrawable().apply { setColor(0xFF1A1A1A.toInt()); cornerRadius = radiusDp * d }
         fun button(s: String, step: Int) = TextView(this).apply {
             text = s; textSize = 26f; gravity = Gravity.CENTER; setTextColor(0xFFBDBDBD.toInt())
             layoutParams = LinearLayout.LayoutParams((56 * d).toInt(), (56 * d).toInt())
             setOnClickListener { setDim(dim() + step); showControls() }
         }
         LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
             visibility = View.INVISIBLE; alpha = 0f
-            background = GradientDrawable().apply { setColor(0xFF1A1A1A.toInt()); cornerRadius = 28 * d }
-            addView(button("\u2212", 10))
-            addView(percent)
-            addView(button("+", -10))
+            addView(LinearLayout(context).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                background = pill(28)
+                addView(button("\u2212", -10))
+                addView(percent)
+                addView(button("+", 10))
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+            addView(TextView(context).apply {
+                text = "Unlock"; textSize = 16f; gravity = Gravity.CENTER; setTextColor(0xFFBDBDBD.toInt())
+                setPadding((32 * d).toInt(), 0, (32 * d).toInt(), 0)
+                background = pill(24)
+                setOnClickListener { hideOverlay() }
+            }, LinearLayout.LayoutParams(WRAP_CONTENT, (48 * d).toInt()).apply { topMargin = (12 * d).toInt() })
         }
     }
 
@@ -81,10 +91,10 @@ class BlackAccessibilityService : AccessibilityService() {
         handler.postDelayed(hideControls, 3000L)
     }
 
-    private fun dim() = prefs.getInt(DIM, 100)
+    private fun dim() = prefs.getInt(DIM, 100).coerceIn(50, 100)
 
     private fun setDim(p: Int) {
-        prefs.edit().putInt(DIM, p.coerceIn(10, 100)).apply()
+        prefs.edit().putInt(DIM, p.coerceIn(50, 100)).apply()
         applyDim()
     }
 
@@ -97,16 +107,12 @@ class BlackAccessibilityService : AccessibilityService() {
     private val root by lazy {
         FrameLayout(this).apply {
             addView(label, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
-            addView(controls, FrameLayout.LayoutParams(WRAP_CONTENT, (56 * d).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-                .apply { bottomMargin = (96 * d).toInt() })
+            addView(controls, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = (72 * d).toInt() })
             val tap = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDown(e: MotionEvent) = true
-                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
                     showControls()
-                    return true
-                }
-                override fun onDoubleTap(e: MotionEvent): Boolean {
-                    hideOverlay()
                     return true
                 }
             })
