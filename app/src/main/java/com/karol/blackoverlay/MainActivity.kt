@@ -66,7 +66,7 @@ class MainActivity : Activity() {
                 addView(card)
                 addView(View(context), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
                 addView(start, LinearLayout.LayoutParams(MATCH_PARENT, px(56)))
-                addView(text("Switch to your app or game and tap the 🌙 button to go black. Double-tap the black screen to return; hold the button to close it.", 12f, 0xFF9E9E9E.toInt()).apply {
+                addView(text("Switch to your app or game and tap the 🌙 button to go black. Tap the black screen for dimming controls and double-tap it to return; hold the button to close it.", 12f, 0xFF9E9E9E.toInt()).apply {
                     gravity = android.view.Gravity.CENTER
                     setPadding(0, px(12), 0, 0)
                 })
@@ -90,8 +90,9 @@ class MainActivity : Activity() {
                     "On an AMOLED screen black pixels emit no light, so it uses very little power, and the " +
                     "text drifts a little every couple of minutes to prevent burn-in.\n\n" +
                     "It runs as an accessibility overlay that never reads your screen, and the app has no " +
-                    "internet access. Tap the floating moon button in any app to go black, double-tap the " +
-                    "black screen to return, and hold the button to close it completely.\n\n" +
+                    "internet access. Tap the floating moon button in any app to go black. Tap the black " +
+                    "screen to show \u2212 / + and make it more or less see-through, double-tap it to return, and " +
+                    "hold the button to close it completely.\n\n" +
                     "Coded together with Claude, an AI assistant made by Anthropic."
             )
             .setPositiveButton("OK", null)

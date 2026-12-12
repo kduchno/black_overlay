@@ -17,6 +17,7 @@ import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager.LayoutParams.*
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -28,6 +29,7 @@ import kotlin.random.Random
 internal const val PREFS = "p"
 internal const val KEY = "m"
 internal const val DEFAULT = 3
+internal const val DIM = "dim" // overlay opacity in percent, 10..100
 
 class BlackAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
@@ -40,11 +42,69 @@ class BlackAccessibilityService : AccessibilityService() {
         TextView(this).apply { setTextColor(0xFF383838.toInt()); textSize = 16f }
     }
 
+    private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
+
+    private val percent by lazy {
+        TextView(this).apply {
+            setTextColor(0xFF9E9E9E.toInt()); textSize = 16f; gravity = Gravity.CENTER
+            minWidth = (64 * d).toInt()
+        }
+    }
+
+    // "-" dims (more opaque), "+" lightens (more see-through). Shown on tap, fades after 3 s.
+    private val controls by lazy {
+        fun button(s: String, step: Int) = TextView(this).apply {
+            text = s; textSize = 26f; gravity = Gravity.CENTER; setTextColor(0xFFBDBDBD.toInt())
+            layoutParams = LinearLayout.LayoutParams((56 * d).toInt(), (56 * d).toInt())
+            setOnClickListener { setDim(dim() + step); showControls() }
+        }
+        LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            visibility = View.INVISIBLE; alpha = 0f
+            background = GradientDrawable().apply { setColor(0xFF1A1A1A.toInt()); cornerRadius = 28 * d }
+            addView(button("\u2212", 10))
+            addView(percent)
+            addView(button("+", -10))
+        }
+    }
+
+    private val hideControls = Runnable {
+        controls.animate().alpha(0f).setDuration(400)
+            .withEndAction { if (controls.alpha == 0f) controls.visibility = View.INVISIBLE }.start()
+    }
+
+    private fun showControls() {
+        handler.removeCallbacks(hideControls)
+        controls.animate().cancel()
+        controls.visibility = View.VISIBLE
+        controls.animate().alpha(1f).setDuration(150).start()
+        handler.postDelayed(hideControls, 3000L)
+    }
+
+    private fun dim() = prefs.getInt(DIM, 100)
+
+    private fun setDim(p: Int) {
+        prefs.edit().putInt(DIM, p.coerceIn(10, 100)).apply()
+        applyDim()
+    }
+
+    private fun applyDim() {
+        val p = dim()
+        root.setBackgroundColor(Color.argb(p * 255 / 100, 0, 0, 0))
+        percent.text = "$p%"
+    }
+
     private val root by lazy {
         FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
             addView(label, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+            addView(controls, FrameLayout.LayoutParams(WRAP_CONTENT, (56 * d).toInt(), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+                .apply { bottomMargin = (96 * d).toInt() })
             val tap = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent) = true
+                override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                    showControls()
+                    return true
+                }
                 override fun onDoubleTap(e: MotionEvent): Boolean {
                     hideOverlay()
                     return true
@@ -133,6 +193,7 @@ class BlackAccessibilityService : AccessibilityService() {
     private fun showOverlay() {
         if (shown) return
         shown = true
+        applyDim()
         wm.addView(root, WindowManager.LayoutParams(
             MATCH_PARENT, MATCH_PARENT, TYPE_ACCESSIBILITY_OVERLAY,
             FLAG_NOT_FOCUSABLE or FLAG_LAYOUT_IN_SCREEN or FLAG_LAYOUT_NO_LIMITS or FLAG_KEEP_SCREEN_ON,
@@ -148,11 +209,15 @@ class BlackAccessibilityService : AccessibilityService() {
         if (!shown) return
         shown = false
         handler.removeCallbacks(tick)
+        handler.removeCallbacks(hideControls)
+        controls.animate().cancel()
+        controls.alpha = 0f
+        controls.visibility = View.INVISIBLE
         wm.removeView(root)
     }
 
     private fun refresh() {
-        val m = getSharedPreferences(PREFS, MODE_PRIVATE).getInt(KEY, DEFAULT)
+        val m = prefs.getInt(KEY, DEFAULT)
         label.text = listOfNotNull(
             if (m and 1 != 0) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) else null,
             if (m and 2 != 0) "🎧 ${bat ?: btBattery()}%" else null,
