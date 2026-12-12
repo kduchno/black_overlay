@@ -2,6 +2,7 @@ package com.karol.blackoverlay
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -69,10 +70,31 @@ class MainActivity : Activity() {
                     gravity = android.view.Gravity.CENTER
                     setPadding(0, px(12), 0, 0)
                 })
+                addView(text("About", 14f, 0xFF9E9E9E.toInt()).apply {
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(0, px(12), 0, px(4))
+                    setOnClickListener { about() }
+                })
             })
         })
 
         if (btSwitch.isChecked) askBluetooth()
+    }
+
+    private fun about() {
+        AlertDialog.Builder(this)
+            .setTitle("About Blackout")
+            .setMessage(
+                "Blackout turns your phone into a dark bedside display: a black screen showing only " +
+                    "what you choose \u2014 the clock, your Bluetooth headphones' battery and your phone's battery.\n\n" +
+                    "On an AMOLED screen black pixels emit no light, so it uses very little power, and the " +
+                    "text drifts a little every couple of minutes to prevent burn-in.\n\n" +
+                    "It runs as an accessibility overlay that never reads your screen, and the app has no " +
+                    "internet access. Double-tap to turn it off; it then stops completely.\n\n" +
+                    "Coded together with Claude, an AI assistant made by Anthropic."
+            )
+            .setPositiveButton("OK", null)
+            .show()
     }
 
     private fun askBluetooth() {
