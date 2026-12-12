@@ -7,6 +7,7 @@ import android.bluetooth.BluetoothManager
 import android.content.*
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.os.BatteryManager
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +31,8 @@ internal const val DEFAULT = 3
 class BlackAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private val wm by lazy { getSystemService(WindowManager::class.java) }
+    private val d by lazy { resources.displayMetrics.density }
+    private var shown = false // is the black screen up (vs. only the floating button)?
     private var bat: Int? = null // optional override: adb shell am broadcast -a com.karol.blackoverlay.UPDATE_BAT --es bat 80
 
     private val label by lazy {
@@ -42,11 +45,50 @@ class BlackAccessibilityService : AccessibilityService() {
             addView(label, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
             val tap = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
                 override fun onDoubleTap(e: MotionEvent): Boolean {
-                    disableSelf()
+                    hideOverlay()
                     return true
                 }
             })
             setOnTouchListener { _, e -> tap.onTouchEvent(e); true }
+        }
+    }
+
+    // Small floating button: tap = go black, drag = move, long-press = close everything.
+    private val triggerParams by lazy {
+        val size = (48 * d).toInt()
+        WindowManager.LayoutParams(
+            size, size, TYPE_ACCESSIBILITY_OVERLAY, FLAG_NOT_FOCUSABLE or FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = resources.displayMetrics.widthPixels - size - (8 * d).toInt()
+            y = resources.displayMetrics.heightPixels / 2
+        }
+    }
+
+    private val trigger by lazy {
+        TextView(this).apply {
+            text = "🌙"; textSize = 20f; gravity = Gravity.CENTER; alpha = 0.7f
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xCC000000.toInt())
+                setStroke(d.toInt().coerceAtLeast(1), 0xFF555555.toInt())
+            }
+            val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+                override fun onDown(e: MotionEvent) = true
+                override fun onSingleTapUp(e: MotionEvent): Boolean {
+                    showOverlay()
+                    return true
+                }
+                override fun onLongPress(e: MotionEvent) = disableSelf()
+                override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
+                    val m = resources.displayMetrics
+                    triggerParams.x = (triggerParams.x - dx).toInt().coerceIn(0, m.widthPixels - triggerParams.width)
+                    triggerParams.y = (triggerParams.y - dy).toInt().coerceIn(0, m.heightPixels - triggerParams.height)
+                    wm.updateViewLayout(this@apply, triggerParams)
+                    return true
+                }
+            })
+            setOnTouchListener { _, e -> gestures.onTouchEvent(e) }
         }
     }
 
@@ -66,6 +108,12 @@ class BlackAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         registerReceiver(receiver, IntentFilter("com.karol.blackoverlay.UPDATE_BAT"), RECEIVER_EXPORTED)
+        wm.addView(trigger, triggerParams)
+    }
+
+    private fun showOverlay() {
+        if (shown) return
+        shown = true
         wm.addView(root, WindowManager.LayoutParams(
             MATCH_PARENT, MATCH_PARENT, TYPE_ACCESSIBILITY_OVERLAY,
             FLAG_NOT_FOCUSABLE or FLAG_LAYOUT_IN_SCREEN or FLAG_LAYOUT_NO_LIMITS or FLAG_KEEP_SCREEN_ON,
@@ -75,6 +123,13 @@ class BlackAccessibilityService : AccessibilityService() {
             fitInsetsTypes = 0
         })
         tick.run()
+    }
+
+    private fun hideOverlay() {
+        if (!shown) return
+        shown = false
+        handler.removeCallbacks(tick)
+        wm.removeView(root)
     }
 
     private fun refresh() {
@@ -109,7 +164,9 @@ class BlackAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         handler.removeCallbacks(tick)
-        runCatching { unregisterReceiver(receiver); wm.removeView(root) }
+        runCatching { unregisterReceiver(receiver) }
+        runCatching { wm.removeView(root) }
+        runCatching { wm.removeView(trigger) }
         super.onDestroy()
     }
 }

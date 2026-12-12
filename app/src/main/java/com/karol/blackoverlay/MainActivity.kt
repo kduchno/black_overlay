@@ -48,7 +48,7 @@ class MainActivity : Activity() {
         }
 
         val start = Button(this).apply {
-            text = "Start"; isAllCaps = false; textSize = 16f; setTextColor(Color.BLACK)
+            text = "Show floating button"; isAllCaps = false; textSize = 16f; setTextColor(Color.BLACK)
             background = rounded(0xFFE6E6E6.toInt(), 28)
             setOnClickListener { start() }
         }
@@ -66,7 +66,7 @@ class MainActivity : Activity() {
                 addView(card)
                 addView(View(context), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
                 addView(start, LinearLayout.LayoutParams(MATCH_PARENT, px(56)))
-                addView(text("Double-tap the screen to turn it off.", 12f, 0xFF9E9E9E.toInt()).apply {
+                addView(text("Switch to your app or game and tap the 🌙 button to go black. Double-tap the black screen to return; hold the button to close it.", 12f, 0xFF9E9E9E.toInt()).apply {
                     gravity = android.view.Gravity.CENTER
                     setPadding(0, px(12), 0, 0)
                 })
@@ -90,7 +90,8 @@ class MainActivity : Activity() {
                     "On an AMOLED screen black pixels emit no light, so it uses very little power, and the " +
                     "text drifts a little every couple of minutes to prevent burn-in.\n\n" +
                     "It runs as an accessibility overlay that never reads your screen, and the app has no " +
-                    "internet access. Double-tap to turn it off; it then stops completely.\n\n" +
+                    "internet access. Tap the floating moon button in any app to go black, double-tap the " +
+                    "black screen to return, and hold the button to close it completely.\n\n" +
                     "Coded together with Claude, an AI assistant made by Anthropic."
             )
             .setPositiveButton("OK", null)
@@ -106,7 +107,7 @@ class MainActivity : Activity() {
         if (results.firstOrNull() != PackageManager.PERMISSION_GRANTED) btSwitch.isChecked = false
     }
 
-    /** Enables the accessibility service (needs WRITE_SECURE_SETTINGS, granted once via adb). */
+    /** Enables the accessibility service, which shows the floating button (needs WRITE_SECURE_SETTINGS, granted once via adb). */
     private fun start() {
         val me = ComponentName(this, BlackAccessibilityService::class.java)
         try {
