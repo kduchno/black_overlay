@@ -1,77 +1,104 @@
 package com.karol.blackoverlay
 
 import android.Manifest
+import android.app.Activity
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.materialswitch.MaterialSwitch
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.widget.*
+import android.widget.LinearLayout.VERTICAL
 
-class MainActivity : AppCompatActivity() {
-    private val prefs by lazy { OverlayPrefs.get(this) }
-    private lateinit var btSwitch: MaterialSwitch
-    private lateinit var toggleButton: MaterialButton
-
-    private val btPermission = registerForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (!granted) {
-            btSwitch.isChecked = false // listener persists the change
-            Toast.makeText(this, R.string.bt_permission_denied, Toast.LENGTH_LONG).show()
-        }
-    }
+class MainActivity : Activity() {
+    private lateinit var btSwitch: Switch
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val d = resources.displayMetrics.density
+        fun px(dp: Int) = (dp * d).toInt()
+        fun rounded(color: Int, dp: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp * d }
+        fun text(s: String, size: Float, color: Int) =
+            TextView(this).apply { text = s; textSize = size; setTextColor(color) }
 
-        bind(findViewById(R.id.switch_clock), OverlayPrefs.KEY_CLOCK, OverlayPrefs.DEFAULT_CLOCK)
-        btSwitch = findViewById(R.id.switch_bt)
-        bind(btSwitch, OverlayPrefs.KEY_BT, OverlayPrefs.DEFAULT_BT) { checked ->
-            if (checked) ensureBtPermission()
+        val card = LinearLayout(this).apply {
+            orientation = VERTICAL
+            background = rounded(0xFF161616.toInt(), 20)
+            setPadding(px(20), px(8), px(20), px(8))
         }
-        bind(findViewById(R.id.switch_phone), OverlayPrefs.KEY_PHONE, OverlayPrefs.DEFAULT_PHONE)
-
-        toggleButton = findViewById(R.id.button_toggle)
-        toggleButton.setOnClickListener {
-            if (OverlayControl.toggle(this)) {
-                if (OverlayControl.isEnabled(this)) finish() else updateButton()
-            } else {
-                // WRITE_SECURE_SETTINGS not granted: let the user enable it manually.
-                Toast.makeText(this, R.string.enable_manually, Toast.LENGTH_LONG).show()
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        listOf("Clock", "Bluetooth battery", "Phone battery").forEachIndexed { i, name ->
+            val bit = 1 shl i
+            val sw = Switch(this).apply {
+                text = name; textSize = 16f; setTextColor(Color.WHITE)
+                isChecked = prefs.getInt(KEY, DEFAULT) and bit != 0
+                setOnCheckedChangeListener { _, on ->
+                    val m = prefs.getInt(KEY, DEFAULT)
+                    prefs.edit().putInt(KEY, if (on) m or bit else m and bit.inv()).apply()
+                    if (on && i == 1) askBluetooth()
+                }
             }
+            if (i == 1) btSwitch = sw
+            card.addView(sw, LinearLayout.LayoutParams(MATCH_PARENT, px(56)))
         }
 
-        if (btSwitch.isChecked) ensureBtPermission()
-    }
-
-    override fun onResume() {
-        super.onResume()
-        updateButton()
-    }
-
-    private fun updateButton() {
-        toggleButton.setText(
-            if (OverlayControl.isEnabled(this)) R.string.stop_overlay else R.string.start_overlay
-        )
-    }
-
-    private fun bind(sw: MaterialSwitch, key: String, default: Boolean, onChange: ((Boolean) -> Unit)? = null) {
-        sw.isChecked = prefs.getBoolean(key, default)
-        sw.setOnCheckedChangeListener { _, checked ->
-            prefs.edit().putBoolean(key, checked).apply()
-            onChange?.invoke(checked)
+        val start = Button(this).apply {
+            text = "Start"; isAllCaps = false; textSize = 16f; setTextColor(Color.BLACK)
+            background = rounded(0xFFE6E6E6.toInt(), 28)
+            setOnClickListener { start() }
         }
+
+        window.setBackgroundDrawableResource(android.R.color.black)
+        setContentView(FrameLayout(this).apply {
+            fitsSystemWindows = true
+            addView(LinearLayout(context).apply {
+                orientation = VERTICAL
+                setPadding(px(24), px(24), px(24), px(24))
+                addView(text("Blackout", 28f, Color.WHITE))
+                addView(text("Pick what to show on the black screen.", 14f, 0xFF9E9E9E.toInt()).apply {
+                    setPadding(0, px(4), 0, px(24))
+                })
+                addView(card)
+                addView(View(context), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+                addView(start, LinearLayout.LayoutParams(MATCH_PARENT, px(56)))
+                addView(text("Double-tap the screen to turn it off.", 12f, 0xFF9E9E9E.toInt()).apply {
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(0, px(12), 0, 0)
+                })
+            })
+        })
+
+        if (btSwitch.isChecked) askBluetooth()
     }
 
-    private fun ensureBtPermission() {
-        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-            btPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+    private fun askBluetooth() {
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 0)
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        if (results.firstOrNull() != PackageManager.PERMISSION_GRANTED) btSwitch.isChecked = false
+    }
+
+    /** Enables the accessibility service (needs WRITE_SECURE_SETTINGS, granted once via adb). */
+    private fun start() {
+        val me = ComponentName(this, BlackAccessibilityService::class.java)
+        try {
+            val others = (Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
+                .split(':').filter { it.isNotEmpty() && ComponentName.unflattenFromString(it) != me }
+            Settings.Secure.putString(
+                contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                (others + me.flattenToString()).joinToString(":")
+            )
+            Settings.Secure.putInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+            finish()
+        } catch (_: SecurityException) {
+            Toast.makeText(this, "Enable \"Blackout\" in Accessibility settings", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
     }
 }
