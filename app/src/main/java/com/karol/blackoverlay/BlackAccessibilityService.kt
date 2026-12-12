@@ -21,6 +21,7 @@ import android.widget.TextView
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.hypot
 import kotlin.random.Random
 
 // What to show is one bitmask in SharedPreferences: 1 = clock, 2 = Bluetooth battery, 4 = phone battery.
@@ -80,15 +81,33 @@ class BlackAccessibilityService : AccessibilityService() {
                     return true
                 }
                 override fun onLongPress(e: MotionEvent) = disableSelf()
-                override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
-                    val m = resources.displayMetrics
-                    triggerParams.x = (triggerParams.x - dx).toInt().coerceIn(0, m.widthPixels - triggerParams.width)
-                    triggerParams.y = (triggerParams.y - dy).toInt().coerceIn(0, m.heightPixels - triggerParams.height)
-                    wm.updateViewLayout(this@apply, triggerParams)
-                    return true
+            }) // taps and long-press only; dragging is done below
+
+            // Drag from raw screen coordinates: the window moves under the finger, so
+            // view-relative deltas (GestureDetector.onScroll) feed back and make it jitter.
+            val slop = ViewConfiguration.get(context).scaledTouchSlop
+            var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var dragging = false
+            setOnTouchListener { v, e ->
+                when (e.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        downX = e.rawX; downY = e.rawY
+                        startX = triggerParams.x; startY = triggerParams.y
+                        dragging = false
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - downX
+                        val dy = e.rawY - downY
+                        if (dragging || hypot(dx, dy) > slop) {
+                            dragging = true
+                            val m = resources.displayMetrics
+                            triggerParams.x = (startX + dx).toInt().coerceIn(0, m.widthPixels - triggerParams.width)
+                            triggerParams.y = (startY + dy).toInt().coerceIn(0, m.heightPixels - triggerParams.height)
+                            wm.updateViewLayout(v, triggerParams)
+                        }
+                    }
                 }
-            })
-            setOnTouchListener { _, e -> gestures.onTouchEvent(e) }
+                gestures.onTouchEvent(e)
+            }
         }
     }
 
