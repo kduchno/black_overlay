@@ -25,11 +25,14 @@ fun Context.voltage(): String? {
     return if (mv > 0) "%.2f V".format(mv / 1000.0) else null
 }
 
-/** Battery current in mA (absolute value, charging or draining); null if unsupported. */
+/** Battery current in mA, "+" while charging and "-" while discharging; null if unsupported. */
 fun Context.current(): String? {
     val raw = batteryManager().getLongProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
     if (raw == Long.MIN_VALUE) return null
     val a = abs(raw)
     // The API specifies microamps, but some phones report milliamps; values this small are mA.
-    return "${if (a < 10_000) a else a / 1000} mA"
+    val ma = if (a < 10_000) a else a / 1000
+    // Vendors disagree on the raw sign, so take it from the charging state instead.
+    val sign = if (ma == 0L) "" else if (batteryManager().isCharging) "+" else "-"
+    return "$sign$ma mA"
 }

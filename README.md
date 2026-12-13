@@ -14,7 +14,7 @@ On an AMOLED panel black pixels emit no light, so a black screen with a small di
 - Live battery details (charging state, time to full, voltage, current) in the app itself.
 - A small floating 🌙 button over any app or game: tap it to go black. Drag it anywhere; it remembers its position.
 - Tap the black screen for **−** / **+** (how dark it is, from 100% black down to 50%) and an **Unlock** button.
-- Hold the 🌙 button to close it completely.
+- Hold the 🌙 button to open the app; the **Stop** button there closes the floating button (**Start** brings it back).
 
 ## Install
 
@@ -24,7 +24,7 @@ On an AMOLED panel black pixels emit no light, so a black screen with a small di
    adb shell pm grant com.karol.blackoverlay android.permission.WRITE_SECURE_SETTINGS
    ```
    Without this step the Start button opens Accessibility settings and you enable "Blackout" there by hand.
-3. Open the app, pick what to show, and press **Show floating button**. The Bluetooth permission is requested in the app.
+3. Open the app, pick what to show, and press **Start**. The Bluetooth permission is requested in the app.
 
 ## Notes
 

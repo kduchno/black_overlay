@@ -21,6 +21,7 @@ import android.widget.LinearLayout.VERTICAL
 class MainActivity : Activity() {
     private lateinit var btSwitch: Switch
     private lateinit var info: TextView
+    private lateinit var toggle: Button
     private val handler = Handler(Looper.getMainLooper())
     private val refreshInfo = object : Runnable {
         override fun run() {
@@ -64,10 +65,10 @@ class MainActivity : Activity() {
             setLineSpacing(0f, 1.3f)
         }
 
-        val start = Button(this).apply {
-            text = "Show floating button"; isAllCaps = false; textSize = 16f; setTextColor(Color.BLACK)
+        toggle = Button(this).apply {
+            isAllCaps = false; textSize = 16f; setTextColor(Color.BLACK)
             background = rounded(0xFFE6E6E6.toInt(), 28)
-            setOnClickListener { start() }
+            setOnClickListener { toggle() }
         }
 
         window.setBackgroundDrawableResource(android.R.color.black)
@@ -84,8 +85,8 @@ class MainActivity : Activity() {
                 addView(text("Battery now", 14f, 0xFF9E9E9E.toInt()).apply { setPadding(px(4), px(20), 0, px(8)) })
                 addView(info)
                 addView(View(context), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-                addView(start, LinearLayout.LayoutParams(MATCH_PARENT, px(56)))
-                addView(text("Switch to your app or game and tap the 🌙 button to go black. Tap the black screen for \u2212 / + and Unlock; hold the button to close it.", 12f, 0xFF9E9E9E.toInt()).apply {
+                addView(toggle, LinearLayout.LayoutParams(MATCH_PARENT, px(56)))
+                addView(text("Switch to your app or game and tap the 🌙 button to go black. Tap the black screen for \u2212 / + and Unlock; hold the button to open this screen.", 12f, 0xFF9E9E9E.toInt()).apply {
                     gravity = android.view.Gravity.CENTER
                     setPadding(0, px(12), 0, 0)
                 })
@@ -102,6 +103,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        updateButton()
         refreshInfo.run()
     }
 
@@ -126,7 +128,7 @@ Current: ${current() ?: "\u2013"}"""
                     "It runs as an accessibility overlay that never reads your screen, and the app has no " +
                     "internet access. Tap the floating moon button in any app to go black. Tap the black " +
                     "screen to show \u2212 / + (lighter / darker, never brighter than half) and an Unlock " +
-                    "button, and hold the moon button to close it completely.\n\n" +
+                    "button, and hold the moon button to open this screen, where Stop closes it.\n\n" +
                     "Coded together with Claude, an AI assistant made by Anthropic."
             )
             .setPositiveButton("OK", null)
@@ -142,20 +144,35 @@ Current: ${current() ?: "\u2013"}"""
         if (results.firstOrNull() != PackageManager.PERMISSION_GRANTED) btSwitch.isChecked = false
     }
 
-    /** Enables the accessibility service, which shows the floating button (needs WRITE_SECURE_SETTINGS, granted once via adb). */
-    private fun start() {
-        val me = ComponentName(this, BlackAccessibilityService::class.java)
+    private val me by lazy { ComponentName(this, BlackAccessibilityService::class.java) }
+
+    private fun enabledServices() =
+        (Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
+            .split(':').filter { it.isNotEmpty() }
+
+    private fun isRunning() = enabledServices().any { ComponentName.unflattenFromString(it) == me }
+
+    private fun updateButton() {
+        toggle.text = if (isRunning()) "Stop" else "Start"
+    }
+
+    /** Starts (shows the floating button) or stops the accessibility service; needs WRITE_SECURE_SETTINGS, granted once via adb. */
+    private fun toggle() {
+        val start = !isRunning()
         try {
-            val others = (Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "")
-                .split(':').filter { it.isNotEmpty() && ComponentName.unflattenFromString(it) != me }
+            val others = enabledServices().filter { ComponentName.unflattenFromString(it) != me }
             Settings.Secure.putString(
                 contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-                (others + me.flattenToString()).joinToString(":")
+                (if (start) others + me.flattenToString() else others).joinToString(":")
             )
-            Settings.Secure.putInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
-            finish()
+            if (start) {
+                Settings.Secure.putInt(contentResolver, Settings.Secure.ACCESSIBILITY_ENABLED, 1)
+                finish()
+            } else {
+                updateButton()
+            }
         } catch (_: SecurityException) {
-            Toast.makeText(this, "Enable \"Blackout\" in Accessibility settings", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Enable or disable \"Blackout\" in Accessibility settings", Toast.LENGTH_LONG).show()
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
     }

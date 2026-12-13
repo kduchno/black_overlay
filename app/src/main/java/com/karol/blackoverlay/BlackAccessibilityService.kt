@@ -124,7 +124,7 @@ class BlackAccessibilityService : AccessibilityService() {
         }
     }
 
-    // Small floating button: tap = go black, drag = move, long-press = close everything.
+    // Small floating button: tap = go black, drag = move, long-press = open the app (Stop is there).
     private val triggerParams by lazy {
         val size = (48 * d).toInt()
         WindowManager.LayoutParams(
@@ -150,7 +150,9 @@ class BlackAccessibilityService : AccessibilityService() {
                     showOverlay()
                     return true
                 }
-                override fun onLongPress(e: MotionEvent) = disableSelf()
+                override fun onLongPress(e: MotionEvent) {
+                    startActivity(Intent(this@BlackAccessibilityService, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
             }) // taps and long-press only; dragging is done below
 
             // Drag from raw screen coordinates: the window moves under the finger, so
