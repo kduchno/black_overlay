@@ -25,7 +25,8 @@ import java.util.Locale
 import kotlin.math.hypot
 import kotlin.random.Random
 
-// What to show is one bitmask in SharedPreferences: 1 = clock, 2 = Bluetooth battery, 4 = phone battery.
+// What to show is one bitmask in SharedPreferences: 1 clock, 2 Bluetooth battery, 4 phone battery,
+// 8 charge time left, 16 voltage, 32 current.
 internal const val PREFS = "p"
 internal const val KEY = "m"
 internal const val DEFAULT = 3
@@ -39,7 +40,10 @@ class BlackAccessibilityService : AccessibilityService() {
     private var bat: Int? = null // optional override: adb shell am broadcast -a com.karol.blackoverlay.UPDATE_BAT --es bat 80
 
     private val label by lazy {
-        TextView(this).apply { setTextColor(0xFF383838.toInt()); textSize = 16f }
+        TextView(this).apply {
+            setTextColor(0xFF383838.toInt()); textSize = 16f; gravity = Gravity.CENTER
+            setPadding((24 * d).toInt(), 0, (24 * d).toInt(), 0) // long text wraps instead of running off-screen
+        }
     }
 
     private val prefs by lazy { getSharedPreferences(PREFS, MODE_PRIVATE) }
@@ -227,7 +231,10 @@ class BlackAccessibilityService : AccessibilityService() {
         label.text = listOfNotNull(
             if (m and 1 != 0) SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) else null,
             if (m and 2 != 0) "🎧 ${bat ?: btBattery()}%" else null,
-            if (m and 4 != 0) "📱 ${phoneBattery()}%" else null
+            if (m and 4 != 0) "📱 ${phoneBattery()}%" else null,
+            if (m and 8 != 0) chargeTimeLeft()?.let { "⚡ $it" } else null,
+            if (m and 16 != 0) voltage() else null,
+            if (m and 32 != 0) current() else null
         ).joinToString("  |  ")
         label.translationX = Random.nextInt(-45, 46).toFloat()
         label.translationY = Random.nextInt(-45, 46).toFloat()

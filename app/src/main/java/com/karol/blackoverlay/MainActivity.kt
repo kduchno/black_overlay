@@ -8,7 +8,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.os.BatteryManager
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -17,6 +20,14 @@ import android.widget.LinearLayout.VERTICAL
 
 class MainActivity : Activity() {
     private lateinit var btSwitch: Switch
+    private lateinit var info: TextView
+    private val handler = Handler(Looper.getMainLooper())
+    private val refreshInfo = object : Runnable {
+        override fun run() {
+            info.text = batteryInfo()
+            handler.postDelayed(this, 2000L)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,7 +43,7 @@ class MainActivity : Activity() {
             background = rounded(0xFF161616.toInt(), 20)
             setPadding(px(20), px(8), px(20), px(8))
         }
-        listOf("Clock", "Bluetooth battery", "Phone battery").forEachIndexed { i, name ->
+        listOf("Clock", "Bluetooth battery", "Phone battery", "Charging time left", "Voltage", "Current").forEachIndexed { i, name ->
             val bit = 1 shl i
             val sw = Switch(this).apply {
                 text = name; textSize = 16f; setTextColor(Color.WHITE)
@@ -47,6 +58,12 @@ class MainActivity : Activity() {
             card.addView(sw, LinearLayout.LayoutParams(MATCH_PARENT, px(56)))
         }
 
+        info = text("", 14f, 0xFFBDBDBD.toInt()).apply {
+            background = rounded(0xFF161616.toInt(), 20)
+            setPadding(px(20), px(16), px(20), px(16))
+            setLineSpacing(0f, 1.3f)
+        }
+
         val start = Button(this).apply {
             text = "Show floating button"; isAllCaps = false; textSize = 16f; setTextColor(Color.BLACK)
             background = rounded(0xFFE6E6E6.toInt(), 28)
@@ -56,7 +73,7 @@ class MainActivity : Activity() {
         window.setBackgroundDrawableResource(android.R.color.black)
         setContentView(FrameLayout(this).apply {
             fitsSystemWindows = true
-            addView(LinearLayout(context).apply {
+            addView(ScrollView(context).apply { isFillViewport = true; addView(LinearLayout(context).apply {
                 orientation = VERTICAL
                 setPadding(px(24), px(24), px(24), px(24))
                 addView(text("Blackout", 28f, Color.WHITE))
@@ -64,6 +81,8 @@ class MainActivity : Activity() {
                     setPadding(0, px(4), 0, px(24))
                 })
                 addView(card)
+                addView(text("Battery now", 14f, 0xFF9E9E9E.toInt()).apply { setPadding(px(4), px(20), 0, px(8)) })
+                addView(info)
                 addView(View(context), LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
                 addView(start, LinearLayout.LayoutParams(MATCH_PARENT, px(56)))
                 addView(text("Switch to your app or game and tap the 🌙 button to go black. Tap the black screen for \u2212 / + and Unlock; hold the button to close it.", 12f, 0xFF9E9E9E.toInt()).apply {
@@ -75,11 +94,26 @@ class MainActivity : Activity() {
                     setPadding(0, px(12), 0, px(4))
                     setOnClickListener { about() }
                 })
-            })
+            }) })
         })
 
         if (btSwitch.isChecked) askBluetooth()
     }
+
+    override fun onResume() {
+        super.onResume()
+        refreshInfo.run()
+    }
+
+    override fun onPause() {
+        handler.removeCallbacks(refreshInfo)
+        super.onPause()
+    }
+
+    private fun batteryInfo() = """Charging: ${if (getSystemService(BatteryManager::class.java).isCharging) "yes" else "no"}
+Time to full: ${chargeTimeLeft() ?: "\u2013"}
+Voltage: ${voltage() ?: "\u2013"}
+Current: ${current() ?: "\u2013"}"""
 
     private fun about() {
         AlertDialog.Builder(this)
