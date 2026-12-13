@@ -131,8 +131,10 @@ class BlackAccessibilityService : AccessibilityService() {
             size, size, TYPE_ACCESSIBILITY_OVERLAY, FLAG_NOT_FOCUSABLE or FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = resources.displayMetrics.widthPixels - size - (8 * d).toInt()
-            y = resources.displayMetrics.heightPixels / 2
+            // Last dragged position if there is one (clamped to the current screen), else right edge, mid-height.
+            val m = resources.displayMetrics
+            x = prefs.getInt("tx", m.widthPixels - size - (8 * d).toInt()).coerceIn(0, m.widthPixels - size)
+            y = prefs.getInt("ty", m.heightPixels / 2).coerceIn(0, m.heightPixels - size)
         }
     }
 
@@ -176,6 +178,9 @@ class BlackAccessibilityService : AccessibilityService() {
                             triggerParams.y = (startY + dy).toInt().coerceIn(0, m.heightPixels - triggerParams.height)
                             wm.updateViewLayout(v, triggerParams)
                         }
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> if (dragging) {
+                        prefs.edit().putInt("tx", triggerParams.x).putInt("ty", triggerParams.y).apply()
                     }
                 }
                 gestures.onTouchEvent(e)
