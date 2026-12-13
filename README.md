@@ -45,3 +45,7 @@ Without signing variables the release APK is signed with the debug key. To sign 
 ## About
 
 Written together with [Claude](https://claude.ai), an AI assistant made by Anthropic.
+
+## License
+
+Public domain ([The Unlicense](LICENSE)): copy, modify, use and distribute it however you like, no strings attached.
