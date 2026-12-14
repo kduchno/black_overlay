@@ -190,6 +190,11 @@ class BlackAccessibilityService : AccessibilityService() {
         }
     }
 
+    // Power button / screen off: drop the black screen (the floating button stays).
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) = hideOverlay()
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             refresh()
@@ -199,6 +204,7 @@ class BlackAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         registerReceiver(receiver, IntentFilter("com.karol.blackoverlay.UPDATE_BAT"), RECEIVER_EXPORTED)
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
         wm.addView(trigger, triggerParams)
     }
 
@@ -264,6 +270,7 @@ class BlackAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         handler.removeCallbacks(tick)
         runCatching { unregisterReceiver(receiver) }
+        runCatching { unregisterReceiver(screenOff) }
         runCatching { wm.removeView(root) }
         runCatching { wm.removeView(trigger) }
         super.onDestroy()
