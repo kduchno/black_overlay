@@ -13,8 +13,8 @@ android {
         applicationId = "com.karol.blackoverlay"
         minSdk = 34
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.4"
+        versionCode = 5
+        versionName = "1.5"
     }
 
     // Release signing: keystore.properties (git-ignored) or environment variables
