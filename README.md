@@ -1,6 +1,6 @@
 # Blackout
 
-A black screen for your AMOLED phone that shows only what you want to see: the **clock**, your **Bluetooth headphones' battery**, your **phone's battery**, and charging details (time to full, voltage, current).
+A black screen for your AMOLED phone that shows only what you want to see: the **clock**, your **Bluetooth headphones' battery** and your **phone's battery**.
 
 ## Why
 
@@ -10,8 +10,7 @@ On an AMOLED panel black pixels emit no light, so a black screen with a small di
 
 ## Features
 
-- Choose what to show: clock, Bluetooth battery, phone battery, charging time left, voltage, current.
-- Live battery details (charging state, time to full, voltage, current) in the app itself.
+- Choose what to show: clock, Bluetooth battery, phone battery.
 - A small floating 🌙 button over any app or game: tap it to go black. Drag it anywhere; it remembers its position.
 - Tap the black screen for **−** / **+** (how dark it is, from 100% black down to 50%) and an **Unlock** button.
 - Hold the 🌙 button to open the app; the **Stop** button there closes the floating button (**Start** brings it back).
